@@ -1,7 +1,9 @@
+
 package com.dexter.jarvis;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.speech.RecognizerIntent;
 import android.speech.tts.TextToSpeech;
@@ -17,6 +19,23 @@ import java.util.Locale;
 public class MainActivity extends Activity {
     private TextToSpeech tts;
     private TextView text;
+    private final String[][] talk = {
+        {"سلام|درود", "سلام، در خدمتم"},
+        {"خوبی|چطوری|حالت", "خوبم، ممنون. شما چطورید؟"},
+        {"خوبم|عالیم", "خدا را شکر"},
+        {"خسته ام|خستم", "کمی استراحت کنید و آب بنوشید"},
+        {"ناراحتم|حالم بده", "متاسفم. اگر دوست دارید با یک نفر نزدیک صحبت کنید"},
+        {"صبح بخیر", "صبح شما هم بخیر"},
+        {"شب بخیر", "شب خوش، خوب بخوابید"},
+        {"مرسی|ممنون|متشکرم|دمت گرم", "خواهش می‌کنم"},
+        {"خداحافظ", "خدانگهدار"},
+        {"اسمت|اسم تو", "اسم من جارویس است"},
+        {"کی ساختت|سازنده", "دکستر من را ساخته"},
+        {"چند سالته", "من تازه ساخته شده‌ام"},
+        {"چه کاری|چیکار میتونی|کمک", "ساعت و تاریخ می‌گویم، برنامه باز می‌کنم و جستجو می‌کنم"},
+        {"دوستت دارم", "لطف دارید"},
+        {"جوک|لطیفه", "به ساعت گفتند چرا خسته‌ای؟ گفت از صبح دارم دور خودم می‌چرخم"}
+    };
 
     @Override
     protected void onCreate(Bundle b) {
@@ -61,13 +80,54 @@ public class MainActivity extends Activity {
                 data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
         if (words == null || words.isEmpty()) return;
         String said = words.get(0);
-        String answer = "هنوز این را بلد نیستم";
-        if (said.contains("سلام")) answer = "سلام، در خدمتم";
-        else if (said.contains("ساعت")) answer = "ساعت "
-                + new SimpleDateFormat("HH:mm", Locale.US).format(new Date());
-        else if (said.contains("اسم")) answer = "اسم من جارویس است";
+        String s = said.replace('ي', 'ی').replace('ك', 'ک').replace('\u200c', ' ');
+        String answer = null;
+        Intent go = null;
+
+        if (s.contains("ساعت")) {
+            answer = "ساعت " + new SimpleDateFormat("HH:mm", Locale.US).format(new Date());
+        } else if (s.contains("تاریخ") || s.contains("چندمه") || s.contains("امروز چند")) {
+            answer = new android.icu.text.SimpleDateFormat("EEEE d MMMM y",
+                    new android.icu.util.ULocale("fa_IR@calendar=persian")).format(new Date());
+        } else if (s.contains("دوربین")) {
+            answer = "دوربین را باز می‌کنم";
+            go = new Intent("android.media.action.STILL_IMAGE_CAMERA");
+        } else if (s.contains("تنظیمات")) {
+            answer = "تنظیمات را باز می‌کنم";
+            go = new Intent(android.provider.Settings.ACTION_SETTINGS);
+        } else if (s.contains("شماره گیر") || s.contains("تماس")) {
+            answer = "شماره‌گیر را باز می‌کنم";
+            go = new Intent(Intent.ACTION_DIAL);
+        } else if (s.contains("یوتیوب")) {
+            answer = "یوتیوب را باز می‌کنم";
+            go = view("https://youtube.com");
+        } else if (s.contains("نقشه")) {
+            answer = "نقشه را باز می‌کنم";
+            go = view("geo:0,0?q=");
+        } else {
+            for (String[] row : talk) {
+                for (String key : row[0].split("\\|")) {
+                    if (answer == null && s.contains(key)) answer = row[1];
+                }
+            }
+        }
+        if (answer == null) {
+            answer = "این را جستجو می‌کنم";
+            go = view("https://www.google.com/search?q=" + Uri.encode(said));
+        }
+        if (go != null) {
+            try {
+                startActivity(go);
+            } catch (Exception e) {
+                answer = "نتوانستم بازش کنم";
+            }
+        }
         text.setText("شما: " + said + "\n\nجارویس: " + answer);
         tts.speak(answer, TextToSpeech.QUEUE_FLUSH, null, "a");
+    }
+
+    private Intent view(String url) {
+        return new Intent(Intent.ACTION_VIEW, Uri.parse(url));
     }
 
     @Override
