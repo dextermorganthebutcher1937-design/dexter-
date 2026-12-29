@@ -111,6 +111,11 @@ public class MainActivity extends Activity {
                 }
             }
         }
+        String topic = s.replaceAll("کیست|چیست|کیه|چیه|کی بود|چی بود|؟", "").trim();
+        if (answer == null && !topic.isEmpty() && !topic.equals(s.trim())) {
+            wiki(said, topic);
+            return;
+        }
         if (answer == null) {
             answer = "این را جستجو می‌کنم";
             go = view("https://www.google.com/search?q=" + Uri.encode(said));
@@ -122,8 +127,36 @@ public class MainActivity extends Activity {
                 answer = "نتوانستم بازش کنم";
             }
         }
+        reply(said, answer);
+    }
+
+    private void reply(String said, String answer) {
         text.setText("شما: " + said + "\n\nجارویس: " + answer);
         tts.speak(answer, TextToSpeech.QUEUE_FLUSH, null, "a");
+    }
+
+    private void wiki(String said, String topic) {
+        text.setText("در حال جستجو...");
+        new Thread(() -> {
+            String r;
+            try {
+                java.net.HttpURLConnection c = (java.net.HttpURLConnection)
+                        new java.net.URL("https://fa.wikipedia.org/api/rest_v1/page/summary/"
+                        + Uri.encode(topic.replace(' ', '_'))).openConnection();
+                c.setRequestProperty("User-Agent", "Jarvis/1.0");
+                c.setConnectTimeout(10000);
+                c.setReadTimeout(10000);
+                java.util.Scanner sc = new java.util.Scanner(c.getInputStream(), "UTF-8")
+                        .useDelimiter("\\A");
+                r = new org.json.JSONObject(sc.next()).getString("extract");
+                sc.close();
+                if (r.length() > 400) r = r.substring(0, 400) + "...";
+            } catch (Exception e) {
+                r = "چیزی پیدا نکردم";
+            }
+            final String a = r;
+            runOnUiThread(() -> reply(said, a));
+        }).start();
     }
 
     private Intent view(String url) {
